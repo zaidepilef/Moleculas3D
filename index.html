@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bioactividad de Productos Naturales y de Síntesis - Defensa de Maestría</title>
 
-<script src="https://unpkg.com/@rdkit/rdkit@2023.9.6/Code/MinimalLib/dist/RDKit_minimal.js"></script>
+<script src="https://unpkg.com/@rdkit/rdkit@2025.3.4-1.0.0/Code/MinimalLib/dist/RDKit_minimal.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.4.1/3Dmol-min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 
@@ -52,6 +52,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000; colo
 #metadata-box .meta-formula { font-size: 14px; color: rgba(255,255,255,0.6); margin-bottom: 8px; }
 #metadata-box .meta-desc { font-size: 13px; color: rgba(255,255,255,0.7); line-height: 1.5; }
 #metadata-box .meta-smiles { font-size: 11px; color: rgba(255,255,255,0.35); margin-top: 8px; word-break: break-all; font-family: 'Cascadia Code', 'Consolas', monospace; }
+#metadata-box .meta-iupac { font-size: 12px; color: rgba(255,255,255,0.5); margin-top: 6px; margin-bottom: 6px; font-style: italic; }
+#metadata-box .meta-iupac strong { color: rgba(255,255,255,0.3); font-style: normal; }
 
 #lipinski-panel { width: 320px; min-width: 280px; padding: 14px 18px; overflow-y: auto; }
 #lipinski-panel h3 { font-size: 12px; font-weight: 600; color: #00ffcc; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
@@ -84,6 +86,14 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000; colo
   <p>Inicializando RDKit...</p>
 </div>
 <div id="toast" class="toast"></div>
+<div id="log-panel" style="display:none;position:fixed;top:0;right:0;width:420px;max-height:100vh;overflow-y:auto;background:rgba(10,10,10,0.92);border-left:1px solid rgba(255,68,102,0.3);z-index:9997;padding:10px;font-family:consolas,monospace;font-size:11px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+    <span style="color:#ff6688;font-weight:600;font-size:12px;">CONSOLA DE ERRORES</span>
+    <button id="btn-clear-log" style="background:none;border:1px solid rgba(255,255,255,0.1);color:rgba(255,255,255,0.4);padding:2px 8px;border-radius:3px;cursor:pointer;font-size:10px;">Limpiar</button>
+  </div>
+  <div id="log-entries"></div>
+</div>
+<button id="btn-toggle-log" style="position:fixed;top:8px;right:8px;z-index:9998;background:rgba(255,68,102,0.15);border:1px solid rgba(255,68,102,0.25);color:#ff6688;padding:4px 8px;border-radius:4px;cursor:pointer;font-size:10px;">LOG</button>
 
 <div id="app">
   <div id="sidebar">
@@ -113,6 +123,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000; colo
       <div id="metadata-box">
         <div class="meta-title">&mdash;</div>
         <div class="meta-formula">&mdash;</div>
+        <div class="meta-iupac"></div>
         <div class="meta-desc">Carga una mol&eacute;cula para ver su informaci&oacute;n</div>
         <div class="meta-smiles"></div>
       </div>
@@ -126,42 +137,125 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #000; colo
 </div>
 
 <script>
+/* ===== LOGGING SYSTEM ===== */
+var logEntries = [];
+var domReady = false;
+
+function addLog(msg, type) {
+  var ts = new Date().toLocaleTimeString();
+  logEntries.push({ ts: ts, msg: msg, type: type || 'info' });
+  if (domReady) {
+    var el = document.getElementById('log-entries');
+    if (el && document.getElementById('log-panel').style.display !== 'none') {
+      renderLog();
+    }
+  }
+  if (type === 'error') console.error('[' + ts + ']', msg);
+  else if (type === 'warn') console.warn('[' + ts + ']', msg);
+  else console.log('[' + ts + ']', msg);
+}
+
+function renderLog() {
+  var el = document.getElementById('log-entries');
+  if (!el) return;
+  el.innerHTML = logEntries.map(function(e) {
+    var color = e.type === 'error' ? '#ff6688' : e.type === 'warn' ? '#ffaa44' : 'rgba(255,255,255,0.6)';
+    return '<div style="padding:3px 0;border-bottom:1px solid rgba(255,255,255,0.03);color:' + color + '">' +
+      '<span style="color:rgba(255,255,255,0.25);margin-right:6px">' + e.ts + '</span>' + e.msg + '</div>';
+  }).join('');
+  el.scrollTop = el.scrollHeight;
+}
+
+window.onerror = function(msg, url, line, col, err) {
+  var detail = (err && err.stack) ? err.stack.split('\n')[0] : '';
+  addLog(msg + ' (' + line + ':' + col + ') ' + detail, 'error');
+};
+
+window.addEventListener('unhandledrejection', function(e) {
+  addLog('Promise: ' + (e.reason && e.reason.message ? e.reason.message : String(e.reason)), 'error');
+});
+
+document.addEventListener('DOMContentLoaded', function() {
+  domReady = true;
+  renderLog();
+  document.getElementById('btn-toggle-log').addEventListener('click', function() {
+    var panel = document.getElementById('log-panel');
+    var show = panel.style.display === 'none';
+    panel.style.display = show ? 'block' : 'none';
+    if (show) renderLog();
+  });
+  document.getElementById('btn-clear-log').addEventListener('click', function() {
+    logEntries = [];
+    renderLog();
+  });
+  addLog('DOM cargado', 'info');
+});
+
+function checkCdnLoaded() {
+  var issues = [];
+  if (typeof initRDKitModule === 'undefined') issues.push('RDKit.js no cargado');
+  if (typeof $3Dmol === 'undefined') issues.push('3Dmol.js no cargado');
+  if (typeof XLSX === 'undefined') issues.push('XLSX.js no cargado');
+  if (issues.length) {
+    issues.forEach(function(i) { addLog(i, 'error'); });
+    showToast('Error: ' + issues.join(', '), 'error');
+    return false;
+  }
+  addLog('CDNs cargados correctamente', 'info');
+  return true;
+}
+
 const MOLECULAS_EJEMPLO = [
-  { smiles: "Oc1ccc(cc1)/C=C/c2ccc(O)cc2O", nombre: "Resveratrol", descripcion: "Polifenol natural antioxidante presente en la piel de la uva y el vino tinto. Activa sirtuinas y modula v&iacute;as de se&ntilde;alizaci&oacute;n inflamatorias." },
-  { smiles: "CC1CCOC1=O", nombre: "&alpha;-Metil-&gamma;-lactona", descripcion: "Intermediario sint&eacute;tico clave en la s&iacute;ntesis de productos naturales bioactivos. Anillo lact&oacute;nico con actividad antimicrobiana moderada." },
-  { smiles: "C[C@@H]1[C@H](C[C@@H](C[C@@H]1O2)O)O[C@@H]3[C@@H]2[C@H](C[C@H](C3)OO4)OO4", nombre: "Artemisinina", descripcion: "Sesquiterpeno lact&oacute;nico con puente endoper&oacute;xido. F&aacute;rmaco antipal&uacute;dico de primera l&iacute;nea, aislado de Artemisia annua." }
+  { smiles: "Oc1ccc(cc1)/C=C/c2ccc(O)cc2O", nombre: "Resveratrol", descripcion: "Polifenol natural antioxidante presente en la piel de la uva y el vino tinto. Activa sirtuinas y modula v\u00edas de se\u00f1alizaci\u00f3n inflamatorias." },
+  { smiles: "CC1CCOC1=O", nombre: "\u03b1-Metil-\u03b3-lactona", descripcion: "Intermediario sint\u00e9tico clave en la s\u00edntesis de productos naturales bioactivos. Anillo lact\u00f3nico con actividad antimicrobiana moderada." },
+  { smiles: "C[C@@H]1[C@H](C[C@@H](C[C@@H]1O2)O)O[C@@H]3[C@@H]2[C@H](C[C@H](C3)OO4)OO4", nombre: "Artemisinina", descripcion: "Sesquiterpeno lact\u00f3nico con puente endoper\u00f3xido. F\u00e1rmaco antipal\u00fadico de primera l\u00ednea, aislado de Artemisia annua." }
 ];
 
-let RDKit = null;
-let molecules = [];
-let selectedIdx = -1;
-let viewer = null;
-let currentStyle = 'stick';
-let currentMolBlock = null;
+var RDKit = null;
+var molecules = [];
+var selectedIdx = -1;
+var viewer = null;
+var currentStyle = 'stick';
+var currentMolBlock = null;
+var iupacCache = {};
 
 function showToast(msg, type) {
-  const t = document.getElementById('toast');
+  var t = document.getElementById('toast');
   t.textContent = msg;
   t.className = 'toast ' + type + ' show';
   clearTimeout(t._hide);
-  t._hide = setTimeout(function() { t.classList.remove('show'); }, 3000);
+  var duration = type === 'error' ? 8000 : 3000;
+  t._hide = setTimeout(function() { t.classList.remove('show'); }, duration);
 }
 
-window.initRDKit().then(function() {
-  RDKit = window.RDKit;
+addLog('Iniciando carga de RDKit...', 'info');
+checkCdnLoaded();
+
+initRDKitModule().then(function(instance) {
+  RDKit = instance;
+  addLog('RDKit v' + RDKit.version() + ' cargado', 'info');
   document.getElementById('loading').classList.add('hidden');
   initViewer();
   loadMolecules(MOLECULAS_EJEMPLO);
-}).catch(function() {
-  document.querySelector('#loading p').textContent = 'Error al cargar RDKit. Recarga la p&aacute;gina.';
+}).catch(function(err) {
+  var msg = 'Error al cargar RDKit: ' + (err && err.message ? err.message : 'desconocido');
+  addLog(msg, 'error');
+  document.querySelector('#loading p').textContent = msg + '. Recarga la p\u00e1gina.';
 });
 
 function initViewer() {
-  var el = document.getElementById('mol-viewer');
-  viewer = $3Dmol.createViewer(el, { backgroundColor: '#000000', antialias: true });
-  viewer.setCamera({ x: 0, y: 0, z: -20 });
-  viewer.render();
-  bindViewerResize(el);
+  try {
+    var el = document.getElementById('mol-viewer');
+    if (!$3Dmol) { addLog('$3Dmol no disponible', 'error'); return; }
+    viewer = $3Dmol.createViewer(el, { backgroundColor: '#000000', antialias: true });
+    if (!viewer) { addLog('createViewer devolvi\u00f3 null', 'error'); return; }
+    viewer.zoomTo();
+    viewer.render();
+    addLog('Visor 3D inicializado', 'info');
+    bindViewerResize(el);
+  } catch (e) {
+    addLog('Error en initViewer: ' + e.message, 'error');
+  }
 }
 
 function bindViewerResize(el) {
@@ -179,17 +273,25 @@ function getStyleSpec(style) {
 }
 
 function renderMolecule(smiles) {
-  if (!RDKit || !viewer) return null;
+  if (!RDKit) { addLog('renderMolecule: RDKit no disponible', 'error'); return; }
+  if (!viewer) { addLog('renderMolecule: viewer no disponible', 'error'); return; }
+  addLog('Renderizando: ' + smiles.substring(0, 40) + '...', 'info');
   try {
     var mol = RDKit.get_mol(smiles);
-    var molJSON = JSON.parse(mol.get_json_with_atom_map());
-    var mol3D = RDKit.get_mol(smiles);
-    mol3D.generate_conformers(1);
-    var block = mol3D.get_molblock();
+    if (!mol) { addLog('RDKit.get_mol devolvi\u00f3 null', 'error'); return; }
+    if (typeof mol.generate_conformers === 'function') {
+      addLog('Generando conformadores 3D...', 'info');
+      mol.generate_conformers(1);
+    } else {
+      addLog('generate_conformers no disponible, usando coordenadas 2D', 'warn');
+    }
+    var block = mol.get_molblock();
+    if (!block || block.length < 10) { addLog('molblock vac\u00edo o inv\u00e1lido', 'error'); mol.delete(); return; }
+    addLog('molblock obtenido (' + block.length + ' caracteres)', 'info');
     mol.delete();
-    mol3D.delete();
     currentMolBlock = block;
 
+    addLog('Enviando a 3Dmol.js...', 'info');
     viewer.removeAllModels();
     viewer.addModel(block, 'sdf');
     viewer.setStyle({}, getStyleSpec(currentStyle));
@@ -200,28 +302,45 @@ function renderMolecule(smiles) {
       viewer.spin(false);
     }
     viewer.render();
-    return molJSON;
+    addLog('Renderizado completado', 'info');
   } catch (e) {
-    showToast('SMILES inv&aacute;lido: ' + e.message, 'error');
-    return null;
+    var msg = (e && e.message) ? e.message : String(e);
+    addLog('Error en renderMolecule: ' + msg, 'error');
+    showToast('Error al renderizar: ' + msg, 'error');
   }
 }
 
 function calculateLipinski(smiles) {
-  if (!RDKit) return null;
+  if (!RDKit) { addLog('Lipinski: RDKit no disponible', 'warn'); return null; }
   try {
     var mol = RDKit.get_mol(smiles);
-    var mw = parseFloat(mol.get_mol_property('AMW').replace(',', '.'));
-    var logPVal = mol.get_mol_property('SlogP_VSA1');
-    if (!logPVal || logPVal === '') logPVal = mol.get_mol_property('MolLogP');
-    var logP = parseFloat(logPVal.replace(',', '.'));
-    var hbd = parseInt(mol.get_mol_property('NumHDonors'));
-    var hba = parseInt(mol.get_mol_property('NumHAcceptors'));
-    var formula = mol.get_mol_property('MolecularFormula');
+    if (!mol) { addLog('Lipinski: get_mol devolvi\u00f3 null', 'error'); return null; }
+    var descRaw = mol.get_descriptors();
+    addLog('get_descriptors() raw: ' + descRaw.substring(0, 200) + '...', 'info');
+    var desc = JSON.parse(descRaw);
+    addLog('Descriptores keys: ' + Object.keys(desc).join(', '), 'info');
+    var mw = parseFloat(desc.amw) || parseFloat(desc.exactmw) || 0;
+    var logP = parseFloat(desc.CrippenClogP) || 0;
+    if (!logP) {
+      for (var k in desc) {
+        if (k.toLowerCase().indexOf('clogp') !== -1 || k.toLowerCase().indexOf('logp') !== -1) {
+          logP = parseFloat(desc[k]) || 0;
+          addLog('Usando descriptor LogP alternativo: ' + k + ' = ' + logP, 'info');
+          break;
+        }
+      }
+    }
+    var hbd = parseInt(desc.lipinskiHBD) || parseInt(desc.NumHBD) || 0;
+    var hba = parseInt(desc.lipinskiHBA) || parseInt(desc.NumHBA) || 0;
+    var formula = '';
+    if (typeof mol.get_mol_property === 'function') {
+      formula = mol.get_mol_property('MolecularFormula') || '';
+    }
     mol.delete();
-    if (isNaN(mw) || isNaN(logP) || isNaN(hbd) || isNaN(hba)) return null;
-    return { mw: +mw.toFixed(2), logP: +logP.toFixed(2), hbd: hbd, hba: hba, formula: formula || '&mdash;' };
+    addLog('Lipinski: MW=' + mw + ' LogP=' + logP + ' HBD=' + hbd + ' HBA=' + hba + ' Formula=' + (formula || 'N/A'), 'info');
+    return { mw: +mw.toFixed(2), logP: +logP.toFixed(2), hbd: hbd, hba: hba, formula: formula || '' };
   } catch (e) {
+    addLog('Error en calculateLipinski: ' + (e.message || e), 'error');
     return null;
   }
 }
@@ -248,8 +367,8 @@ function updateLipinskiUI(lipinski) {
   var items = [
     { label: 'Peso Molecular', value: lipinski.mw + ' Da', limit: '< 500 Da', pass: lipinski.mw < 500 },
     { label: 'LogP', value: lipinski.logP, limit: '< 5', pass: lipinski.logP < 5 },
-    { label: 'Donores H (HBD)', value: lipinski.hbd, limit: '&le; 5', pass: lipinski.hbd <= 5 },
-    { label: 'Aceptores H (HBA)', value: lipinski.hba, limit: '&le; 10', pass: lipinski.hba <= 10 }
+    { label: 'Donores H (HBD)', value: lipinski.hbd, limit: '\u2264 5', pass: lipinski.hbd <= 5 },
+    { label: 'Aceptores H (HBA)', value: lipinski.hba, limit: '\u2264 10', pass: lipinski.hba <= 10 }
   ];
   rows.innerHTML = items.map(function(i) {
     return '<div class="lipinski-row">' +
@@ -263,6 +382,60 @@ function updateLipinskiUI(lipinski) {
     : '<div class="lipinski-summary fail">\u2717 Viola la Regla de Lipinski (' + v.violations + ' violaciones)</div>';
 }
 
+function fetchIUPAC(smiles, callback) {
+  if (iupacCache[smiles] !== undefined) { callback(iupacCache[smiles]); return; }
+  try {
+    if (RDKit) {
+      var mol = RDKit.get_mol(smiles);
+      var name = '';
+      try { name = mol.get_mol_property('IUPACName') || ''; } catch (e) {}
+      if (!name) { try { name = mol.get_mol_property('IUPAC_NAME') || ''; } catch (e) {} }
+      mol.delete();
+      if (name) { iupacCache[smiles] = name; callback(name); return; }
+    }
+  } catch (e) {}
+
+  addLog('Solicitando nombre IUPAC a PubChem (POST)...', 'info');
+  var xhr = new XMLHttpRequest();
+  xhr.open('POST', 'https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/property/IUPACName/JSON', true);
+  xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+  xhr.timeout = 15000;
+  xhr.onload = function() {
+    try {
+      var resp = JSON.parse(xhr.responseText);
+      if (resp.PropertyTable && resp.PropertyTable.Properties) {
+        var name = resp.PropertyTable.Properties[0].IUPACName;
+        if (name) { iupacCache[smiles] = name; callback(name); return; }
+      }
+      addLog('PubChem rechaz\u00f3: ' + (resp.Message || 'desconocido'), 'warn');
+    } catch (e) {}
+    fetchIUPAC_Cactus(smiles, callback);
+  };
+  xhr.onerror = function() { fetchIUPAC_Cactus(smiles, callback); };
+  xhr.ontimeout = function() { fetchIUPAC_Cactus(smiles, callback); };
+  xhr.send('smiles=' + encodeURIComponent(smiles));
+}
+
+function fetchIUPAC_Cactus(smiles, callback) {
+  addLog('Solicitando nombre IUPAC a CACTUS...', 'info');
+  var xhr = new XMLHttpRequest();
+  xhr.open('GET', 'https://cactus.nci.nih.gov/chemical/structure/' + encodeURIComponent(smiles) + '/iupac_name', true);
+  xhr.timeout = 10000;
+  xhr.onload = function() {
+    var name = xhr.responseText ? xhr.responseText.trim() : '';
+    if (name && name.length > 0 && name.indexOf('<') === -1) {
+      iupacCache[smiles] = name;
+      callback(name);
+    } else {
+      addLog('CACTUS no devolvi\u00f3 nombre', 'warn');
+      callback('');
+    }
+  };
+  xhr.onerror = function() { callback(''); };
+  xhr.ontimeout = function() { callback(''); };
+  xhr.send();
+}
+
 function selectMolecule(idx) {
   if (idx < 0 || idx >= molecules.length) return;
   selectedIdx = idx;
@@ -272,14 +445,25 @@ function selectMolecule(idx) {
   var lipinskiResult = getLipinskiViolations(lipinski);
 
   document.querySelector('#metadata-box .meta-title').textContent = mol.nombre || 'Sin nombre';
-  document.querySelector('#metadata-box .meta-formula').textContent = lipinski && lipinski.formula ? 'F&oacute;rmula: ' + lipinski.formula : 'F&oacute;rmula: &mdash;';
+  var formulaText = (lipinski && lipinski.formula) ? lipinski.formula : '';
+  document.querySelector('#metadata-box .meta-formula').textContent = formulaText ? 'F\u00f3rmula: ' + formulaText : '';
+  document.querySelector('#metadata-box .meta-iupac').innerHTML = '<strong>IUPAC:</strong> <span class="iupac-val">Buscando...</span>';
   document.querySelector('#metadata-box .meta-desc').textContent = mol.descripcion || '';
   document.querySelector('#metadata-box .meta-smiles').textContent = mol.smiles;
   updateLipinskiUI(lipinski);
 
+  fetchIUPAC(mol.smiles, function(name) {
+    var el = document.querySelector('#metadata-box .meta-iupac .iupac-val');
+    if (el) el.textContent = name || 'No disponible';
+  });
+
   document.querySelectorAll('.mol-item').forEach(function(el) {
     el.classList.toggle('active', parseInt(el.dataset.idx) === idx);
   });
+}
+
+function escAttr(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 }
 
 function buildMoleculeList() {
@@ -287,14 +471,22 @@ function buildMoleculeList() {
   list.innerHTML = molecules.map(function(m, i) {
     var lip = calculateLipinski(m.smiles);
     var v = getLipinskiViolations(lip);
-    return '<div class="mol-item" data-idx="' + i + '">' +
-      '<div class="mol-name">' + (m.nombre || 'Mol&eacute;cula ' + (i+1)) + '</div>' +
-      '<div class="mol-formula">' + (lip && lip.formula ? lip.formula : '&mdash;') + '</div>' +
+    return '<div class="mol-item" data-idx="' + i + '" title="' + escAttr(m.smiles) + '">' +
+      '<div class="mol-name">' + escAttr(m.nombre || 'Mol\u00e9cula ' + (i+1)) + '</div>' +
+      '<div class="mol-formula">' + (lip && lip.formula ? escAttr(lip.formula) : '\u2014') + '</div>' +
       '<span class="mol-status ' + (v.pass ? 'pass' : 'fail') + '">' +
-      (v.pass ? '\u2713 Lipinski OK' : '\u2717 Violaci&oacute;n Lipinski') + '</span></div>';
+      (v.pass ? '\u2713 Lipinski OK' : '\u2717 Violaci\u00f3n Lipinski') + '</span></div>';
   }).join('');
   list.querySelectorAll('.mol-item').forEach(function(el) {
     el.addEventListener('click', function() { selectMolecule(parseInt(el.dataset.idx)); });
+  });
+  molecules.forEach(function(m, i) {
+    fetchIUPAC(m.smiles, function(name) {
+      if (name) {
+        var item = list.querySelector('.mol-item[data-idx="' + i + '"]');
+        if (item) item.setAttribute('title', name + ' (' + item.getAttribute('title') + ')');
+      }
+    });
   });
 }
 
@@ -302,8 +494,8 @@ function loadMolecules(data) {
   molecules = data.map(function(m, i) {
     return {
       smiles: m.smiles || m.SMILES || '',
-      nombre: m.nombre || m.Nombre || m.name || 'Mol&eacute;cula ' + (i+1),
-      descripcion: m.descripcion || m.Descripci&oacute;n || m.description || ''
+      nombre: m.nombre || m.Nombre || m.name || 'Mol\u00e9cula ' + (i+1),
+      descripcion: m.descripcion || m.Descripci\u00f3n || m.description || ''
     };
   });
   buildMoleculeList();
@@ -325,12 +517,12 @@ function parseFile(file) {
       } else if (ext === 'csv') {
         var text = new TextDecoder().decode(e.target.result);
         var lines = text.split('\n').filter(function(l) { return l.trim(); });
-        if (lines.length < 2) throw new Error('CSV vac&iacute;o');
+        if (lines.length < 2) throw new Error('CSV vac\u00edo');
         var headers = lines[0].split(',').map(function(h) { return h.trim().replace(/^"|"$/g, ''); });
         var smiKey = headers.find(function(h) { return /smiles/i.test(h); });
         var nomKey = headers.find(function(h) { return /nombre|name/i.test(h); });
         var desKey = headers.find(function(h) { return /descrip/i.test(h); });
-        if (!smiKey) throw new Error('No se encontr&oacute; columna SMILES');
+        if (!smiKey) throw new Error('No se encontr\u00f3 columna SMILES');
         data = lines.slice(1).map(function(line) {
           var vals = line.split(',').map(function(v) { return v.trim().replace(/^"|"$/g, ''); });
           var obj = {};
@@ -340,9 +532,9 @@ function parseFile(file) {
       } else {
         throw new Error('Formato no soportado: ' + ext);
       }
-      if (!Array.isArray(data) || data.length === 0) throw new Error('Archivo vac&iacute;o');
+      if (!Array.isArray(data) || data.length === 0) throw new Error('Archivo vac\u00edo');
       loadMolecules(data);
-      showToast('Cargadas ' + data.length + ' mol&eacute;culas', 'info');
+      showToast('Cargadas ' + data.length + ' mol\u00e9culas', 'info');
     } catch (err) {
       showToast('Error al leer archivo: ' + err.message, 'error');
     }

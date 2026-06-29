@@ -1,0 +1,47 @@
+[
+  {
+    "smiles": "Oc1ccc(cc1)/C=C/c2ccc(O)cc2O",
+    "nombre": "Resveratrol",
+    "descripcion": "Polifenol natural antioxidante presente en la piel de la uva y el vino tinto. Activa sirtuinas y modula vías de señalización inflamatorias."
+  },  
+  {
+    "smiles": "FC(F)(*)C(F)(F)*",
+    "nombre": "TEFLON",
+    "descripcion": "node"
+  },
+  {
+    "smiles": "CC1CCOC1=O",
+    "nombre": "α-Metil-γ-lactona",
+    "descripcion": "Intermediario sintético clave en la síntesis de productos naturales bioactivos. Anillo lactónico con actividad antimicrobiana moderada."
+  },
+  {
+    "smiles": "C[C@@H]1[C@H](C[C@@H](C[C@@H]1O2)O)O[C@@H]3[C@@H]2[C@H](C[C@H](C3)OO4)OO4",
+    "nombre": "Artemisinina",
+    "descripcion": "Sesquiterpeno lactónico con puente endoperóxido. Fármaco antipalúdico de primera línea, aislado de Artemisia annua."
+  },
+  {
+    "smiles": "CC1=CC(=O)C(C)=C[C@]1(C)CC[C@@H](C)CCC[C@@H](C)CCCC(C)C",
+    "nombre": "β-Caroteno",
+    "descripcion": "Terpenoide tetraterpénico, precursor de la vitamina A. Pigmento natural con actividad antioxidante y provitamínica."
+  },
+  {
+    "smiles": "CN1C=C(Br)C(=O)NC(=O)C1=O",
+    "nombre": "5-Bromouracilo",
+    "descripcion": "Análogo halogenado de la base nitrogenada uracilo. Utilizado en quimioterapia y como agente mutagénico en investigación."
+  },
+  {
+    "smiles": "CC12CCC(=O)C=C1CCC3C2CCC4(C)C3CCC4O",
+    "nombre": "Testosterona",
+    "descripcion": "Hormona esteroide sexual androgénica principal en los mamíferos. Regula el desarrollo de características sexuales secundarias masculinas."
+  },
+  {
+    "smiles": "CO[C@H]1[C@@H](O)[C@H](O)[C@@H](CO)O[C@@H]1O[C@@H]2[C@@H](O)[C@H](O[C@H]3[C@H](O)[C@@H](O)[C@@H](O)[C@@H](CO)O3)[C@@H](CO)O[C@H]2Oc4ccc5c(c4)oc6cc(O)cc(O)c6c5=O",
+    "nombre": "Quercetina-3-O-rutinósido (Rutina)",
+    "descripcion": "Flavonoide glicósido con potente actividad antioxidante y antiinflamatoria. Presente en cítricos, trigo sarraceno y té."
+  },
+  {
+    "smiles": "CC(=O)Oc1ccccc1C(=O)O",
+    "nombre": "Ácido Acetilsalicílico (Aspirina)",
+    "descripcion": "Antiinflamatorio no esteroideo (AINE) clásico. Inhibidor irreversible de la ciclooxigenasa COX-1 y COX-2."
+  }
+]
