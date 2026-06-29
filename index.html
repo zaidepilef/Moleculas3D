@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bioactividad de Productos Naturales y de Síntesis - Defensa de Maestría</title>
+
+<script src="https://unpkg.com/@rdkit/rdkit@2023.9.6/Code/MinimalLib/dist/RDKit_minimal.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.4.1/3Dmol-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #000; color: #fff; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+#app { display: flex; width: 100%; height: 100vh; }
+
+#sidebar { width: 30%; min-width: 280px; max-width: 380px; height: 100vh; display: flex; flex-direction: column; background: rgba(25,25,25,0.9); border-right: 1px solid rgba(0,255,255,0.15); padding: 12px; overflow: hidden; }
+#sidebar h2 { font-size: 14px; font-weight: 600; color: #00ffcc; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 10px; }
+#upload-area { border: 2px dashed rgba(0,204,255,0.3); border-radius: 8px; padding: 14px; text-align: center; margin-bottom: 10px; transition: 0.2s; cursor: pointer; }
+#upload-area:hover, #upload-area.dragover { border-color: #00ccff; background: rgba(0,204,255,0.08); }
+#upload-area p { font-size: 12px; color: rgba(255,255,255,0.5); }
+#upload-area input { display: none; }
+#btn-ejemplos { margin-top: 8px; padding: 6px 14px; border: 1px solid rgba(0,255,204,0.3); border-radius: 6px; background: rgba(0,255,204,0.1); color: #00ffcc; cursor: pointer; font-size: 12px; transition: 0.2s; }
+#btn-ejemplos:hover { background: rgba(0,255,204,0.2); }
+
+#molecule-list { flex: 1; overflow-y: auto; margin-top: 4px; }
+#molecule-list::-webkit-scrollbar { width: 4px; }
+#molecule-list::-webkit-scrollbar-track { background: transparent; }
+#molecule-list::-webkit-scrollbar-thumb { background: rgba(0,255,255,0.3); border-radius: 2px; }
+.mol-item { padding: 10px 12px; border-radius: 6px; margin-bottom: 4px; cursor: pointer; transition: 0.15s; border-left: 3px solid transparent; }
+.mol-item:hover { background: rgba(255,255,255,0.06); }
+.mol-item.active { background: rgba(0,204,255,0.12); border-left-color: #00ccff; }
+.mol-item .mol-name { font-size: 13px; font-weight: 500; }
+.mol-item .mol-formula { font-size: 11px; color: rgba(255,255,255,0.45); margin-top: 2px; }
+.mol-item .mol-status { font-size: 10px; margin-top: 3px; display: inline-block; padding: 2px 8px; border-radius: 10px; }
+.mol-status.pass { background: rgba(0,255,136,0.15); color: #00ff88; }
+.mol-status.fail { background: rgba(255,68,102,0.15); color: #ff4466; }
+
+#main { flex: 1; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+#viewer-3d { flex: 1; position: relative; min-height: 0; background: #000; }
+#viewer-3d .mol-viewer { width: 100%; height: 100%; }
+#control-bar { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; z-index: 10; background: rgba(20,20,20,0.85); padding: 6px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); }
+#control-bar button { padding: 5px 12px; border: none; border-radius: 4px; background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.7); cursor: pointer; font-size: 11px; transition: 0.15s; }
+#control-bar button:hover { background: rgba(0,204,255,0.2); color: #fff; }
+#control-bar button.active { background: rgba(0,204,255,0.25); color: #00ccff; }
+#control-bar .toggle-label { display: flex; align-items: center; gap: 6px; font-size: 11px; color: rgba(255,255,255,0.5); }
+#control-bar .toggle-label input { accent-color: #00ffcc; }
+
+#info-panel { height: 180px; min-height: 180px; display: flex; border-top: 1px solid rgba(0,255,255,0.1); background: rgba(20,20,20,0.85); }
+#metadata-box { flex: 1; padding: 14px 18px; overflow-y: auto; border-right: 1px solid rgba(255,255,255,0.05); }
+#metadata-box .meta-title { font-size: 18px; font-weight: 600; color: #00ffcc; margin-bottom: 4px; }
+#metadata-box .meta-formula { font-size: 14px; color: rgba(255,255,255,0.6); margin-bottom: 8px; }
+#metadata-box .meta-desc { font-size: 13px; color: rgba(255,255,255,0.7); line-height: 1.5; }
+#metadata-box .meta-smiles { font-size: 11px; color: rgba(255,255,255,0.35); margin-top: 8px; word-break: break-all; font-family: 'Cascadia Code', 'Consolas', monospace; }
+
+#lipinski-panel { width: 320px; min-width: 280px; padding: 14px 18px; overflow-y: auto; }
+#lipinski-panel h3 { font-size: 12px; font-weight: 600; color: #00ffcc; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+.lipinski-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 12px; }
+.lipinski-row .lipinski-label { color: rgba(255,255,255,0.6); }
+.lipinski-row .lipinski-value { font-weight: 500; }
+.lipinski-row .lipinski-badge { font-size: 14px; margin-left: 8px; }
+.lipinski-row .lipinski-badge.pass { color: #00ff88; }
+.lipinski-row .lipinski-badge.fail { color: #ff4466; }
+.lipinski-summary { margin-top: 10px; padding: 8px; border-radius: 6px; text-align: center; font-size: 12px; font-weight: 500; }
+.lipinski-summary.pass { background: rgba(0,255,136,0.1); color: #00ff88; border: 1px solid rgba(0,255,136,0.2); }
+.lipinski-summary.fail { background: rgba(255,68,102,0.1); color: #ff4466; border: 1px solid rgba(255,68,102,0.2); }
+
+#loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #000; z-index: 9999; transition: opacity 0.5s; }
+#loading.hidden { opacity: 0; pointer-events: none; }
+#loading .spinner { width: 40px; height: 40px; border: 3px solid rgba(0,255,204,0.15); border-top-color: #00ffcc; border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 16px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#loading p { font-size: 14px; color: rgba(255,255,255,0.5); }
+
+.toast { position: fixed; bottom: 20px; right: 20px; padding: 10px 18px; border-radius: 6px; font-size: 12px; z-index: 9998; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+.toast.show { opacity: 1; }
+.toast.error { background: rgba(255,68,102,0.2); border: 1px solid rgba(255,68,102,0.3); color: #ff6688; }
+.toast.info { background: rgba(0,204,255,0.15); border: 1px solid rgba(0,204,255,0.25); color: #66ddff; }
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <div class="spinner"></div>
+  <p>Inicializando RDKit...</p>
+</div>
+<div id="toast" class="toast"></div>
+
+<div id="app">
+  <div id="sidebar">
+    <h2>Moléculas</h2>
+    <div id="upload-area">
+      <p>Arrastra o haz clic para cargar</p>
+      <p style="font-size:10px;margin-top:4px;color:rgba(255,255,255,0.3)">JSON &middot; XLSX &middot; CSV</p>
+      <input type="file" id="file-input" accept=".json,.xlsx,.csv">
+      <button id="btn-ejemplos">Cargar ejemplos</button>
+    </div>
+    <div id="molecule-list"></div>
+  </div>
+  <div id="main">
+    <div id="viewer-3d">
+      <div id="mol-viewer" class="mol-viewer"></div>
+      <div id="control-bar">
+        <button data-style="stick" class="active">Esferas &amp; Varillas</button>
+        <button data-style="line">L&iacute;neas</button>
+        <button data-style="cpk">CPK</button>
+        <span style="width:1px;height:20px;background:rgba(255,255,255,0.1);margin:0 4px"></span>
+        <label class="toggle-label">
+          <input type="checkbox" id="auto-rotate" checked> Auto-rotar
+        </label>
+      </div>
+    </div>
+    <div id="info-panel">
+      <div id="metadata-box">
+        <div class="meta-title">&mdash;</div>
+        <div class="meta-formula">&mdash;</div>
+        <div class="meta-desc">Carga una mol&eacute;cula para ver su informaci&oacute;n</div>
+        <div class="meta-smiles"></div>
+      </div>
+      <div id="lipinski-panel">
+        <h3>Regla de Lipinski</h3>
+        <div id="lipinski-rows"></div>
+        <div id="lipinski-summary"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const MOLECULAS_EJEMPLO = [
+  { smiles: "Oc1ccc(cc1)/C=C/c2ccc(O)cc2O", nombre: "Resveratrol", descripcion: "Polifenol natural antioxidante presente en la piel de la uva y el vino tinto. Activa sirtuinas y modula v&iacute;as de se&ntilde;alizaci&oacute;n inflamatorias." },
+  { smiles: "CC1CCOC1=O", nombre: "&alpha;-Metil-&gamma;-lactona", descripcion: "Intermediario sint&eacute;tico clave en la s&iacute;ntesis de productos naturales bioactivos. Anillo lact&oacute;nico con actividad antimicrobiana moderada." },
+  { smiles: "C[C@@H]1[C@H](C[C@@H](C[C@@H]1O2)O)O[C@@H]3[C@@H]2[C@H](C[C@H](C3)OO4)OO4", nombre: "Artemisinina", descripcion: "Sesquiterpeno lact&oacute;nico con puente endoper&oacute;xido. F&aacute;rmaco antipal&uacute;dico de primera l&iacute;nea, aislado de Artemisia annua." }
+];
+
+let RDKit = null;
+let molecules = [];
+let selectedIdx = -1;
+let viewer = null;
+let currentStyle = 'stick';
+let currentMolBlock = null;
+
+function showToast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast ' + type + ' show';
+  clearTimeout(t._hide);
+  t._hide = setTimeout(function() { t.classList.remove('show'); }, 3000);
+}
+
+window.initRDKit().then(function() {
+  RDKit = window.RDKit;
+  document.getElementById('loading').classList.add('hidden');
+  initViewer();
+  loadMolecules(MOLECULAS_EJEMPLO);
+}).catch(function() {
+  document.querySelector('#loading p').textContent = 'Error al cargar RDKit. Recarga la p&aacute;gina.';
+});
+
+function initViewer() {
+  var el = document.getElementById('mol-viewer');
+  viewer = $3Dmol.createViewer(el, { backgroundColor: '#000000', antialias: true });
+  viewer.setCamera({ x: 0, y: 0, z: -20 });
+  viewer.render();
+  bindViewerResize(el);
+}
+
+function bindViewerResize(el) {
+  var ro = new ResizeObserver(function() {
+    if (viewer) { viewer.resize(); viewer.render(); }
+  });
+  ro.observe(el);
+}
+
+function getStyleSpec(style) {
+  if (style === 'stick') return { stick: { radius: 0.15 }, sphere: { radius: 0.4 } };
+  if (style === 'line') return { line: {} };
+  if (style === 'cpk') return { sphere: { scale: 1.0 } };
+  return { stick: { radius: 0.15 }, sphere: { radius: 0.4 } };
+}
+
+function renderMolecule(smiles) {
+  if (!RDKit || !viewer) return null;
+  try {
+    var mol = RDKit.get_mol(smiles);
+    var molJSON = JSON.parse(mol.get_json_with_atom_map());
+    var mol3D = RDKit.get_mol(smiles);
+    mol3D.generate_conformers(1);
+    var block = mol3D.get_molblock();
+    mol.delete();
+    mol3D.delete();
+    currentMolBlock = block;
+
+    viewer.removeAllModels();
+    viewer.addModel(block, 'sdf');
+    viewer.setStyle({}, getStyleSpec(currentStyle));
+    viewer.zoomTo();
+    if (document.getElementById('auto-rotate').checked) {
+      viewer.spin('y', 0.01);
+    } else {
+      viewer.spin(false);
+    }
+    viewer.render();
+    return molJSON;
+  } catch (e) {
+    showToast('SMILES inv&aacute;lido: ' + e.message, 'error');
+    return null;
+  }
+}
+
+function calculateLipinski(smiles) {
+  if (!RDKit) return null;
+  try {
+    var mol = RDKit.get_mol(smiles);
+    var mw = parseFloat(mol.get_mol_property('AMW').replace(',', '.'));
+    var logPVal = mol.get_mol_property('SlogP_VSA1');
+    if (!logPVal || logPVal === '') logPVal = mol.get_mol_property('MolLogP');
+    var logP = parseFloat(logPVal.replace(',', '.'));
+    var hbd = parseInt(mol.get_mol_property('NumHDonors'));
+    var hba = parseInt(mol.get_mol_property('NumHAcceptors'));
+    var formula = mol.get_mol_property('MolecularFormula');
+    mol.delete();
+    if (isNaN(mw) || isNaN(logP) || isNaN(hbd) || isNaN(hba)) return null;
+    return { mw: +mw.toFixed(2), logP: +logP.toFixed(2), hbd: hbd, hba: hba, formula: formula || '&mdash;' };
+  } catch (e) {
+    return null;
+  }
+}
+
+function getLipinskiViolations(l) {
+  if (!l) return { violations: 0, pass: false };
+  var v = 0;
+  if (l.mw >= 500) v++;
+  if (l.logP >= 5) v++;
+  if (l.hbd > 5) v++;
+  if (l.hba > 10) v++;
+  return { violations: v, pass: v <= 1 };
+}
+
+function updateLipinskiUI(lipinski) {
+  var rows = document.getElementById('lipinski-rows');
+  var summary = document.getElementById('lipinski-summary');
+  if (!lipinski) {
+    rows.innerHTML = '<div style="color:rgba(255,255,255,0.3);font-size:12px;">No disponible</div>';
+    summary.innerHTML = '';
+    return;
+  }
+  var v = getLipinskiViolations(lipinski);
+  var items = [
+    { label: 'Peso Molecular', value: lipinski.mw + ' Da', limit: '< 500 Da', pass: lipinski.mw < 500 },
+    { label: 'LogP', value: lipinski.logP, limit: '< 5', pass: lipinski.logP < 5 },
+    { label: 'Donores H (HBD)', value: lipinski.hbd, limit: '&le; 5', pass: lipinski.hbd <= 5 },
+    { label: 'Aceptores H (HBA)', value: lipinski.hba, limit: '&le; 10', pass: lipinski.hba <= 10 }
+  ];
+  rows.innerHTML = items.map(function(i) {
+    return '<div class="lipinski-row">' +
+      '<span class="lipinski-label">' + i.label + '</span>' +
+      '<span><span class="lipinski-value">' + i.value + '</span>' +
+      '<span class="lipinski-badge ' + (i.pass ? 'pass' : 'fail') + '">' + (i.pass ? '\u2713' : '\u2717') + '</span></span>' +
+      '</div>';
+  }).join('');
+  summary.innerHTML = v.pass
+    ? '<div class="lipinski-summary pass">\u2713 Cumple la Regla de Lipinski (' + v.violations + ' violaciones)</div>'
+    : '<div class="lipinski-summary fail">\u2717 Viola la Regla de Lipinski (' + v.violations + ' violaciones)</div>';
+}
+
+function selectMolecule(idx) {
+  if (idx < 0 || idx >= molecules.length) return;
+  selectedIdx = idx;
+  var mol = molecules[idx];
+  renderMolecule(mol.smiles);
+  var lipinski = calculateLipinski(mol.smiles);
+  var lipinskiResult = getLipinskiViolations(lipinski);
+
+  document.querySelector('#metadata-box .meta-title').textContent = mol.nombre || 'Sin nombre';
+  document.querySelector('#metadata-box .meta-formula').textContent = lipinski && lipinski.formula ? 'F&oacute;rmula: ' + lipinski.formula : 'F&oacute;rmula: &mdash;';
+  document.querySelector('#metadata-box .meta-desc').textContent = mol.descripcion || '';
+  document.querySelector('#metadata-box .meta-smiles').textContent = mol.smiles;
+  updateLipinskiUI(lipinski);
+
+  document.querySelectorAll('.mol-item').forEach(function(el) {
+    el.classList.toggle('active', parseInt(el.dataset.idx) === idx);
+  });
+}
+
+function buildMoleculeList() {
+  var list = document.getElementById('molecule-list');
+  list.innerHTML = molecules.map(function(m, i) {
+    var lip = calculateLipinski(m.smiles);
+    var v = getLipinskiViolations(lip);
+    return '<div class="mol-item" data-idx="' + i + '">' +
+      '<div class="mol-name">' + (m.nombre || 'Mol&eacute;cula ' + (i+1)) + '</div>' +
+      '<div class="mol-formula">' + (lip && lip.formula ? lip.formula : '&mdash;') + '</div>' +
+      '<span class="mol-status ' + (v.pass ? 'pass' : 'fail') + '">' +
+      (v.pass ? '\u2713 Lipinski OK' : '\u2717 Violaci&oacute;n Lipinski') + '</span></div>';
+  }).join('');
+  list.querySelectorAll('.mol-item').forEach(function(el) {
+    el.addEventListener('click', function() { selectMolecule(parseInt(el.dataset.idx)); });
+  });
+}
+
+function loadMolecules(data) {
+  molecules = data.map(function(m, i) {
+    return {
+      smiles: m.smiles || m.SMILES || '',
+      nombre: m.nombre || m.Nombre || m.name || 'Mol&eacute;cula ' + (i+1),
+      descripcion: m.descripcion || m.Descripci&oacute;n || m.description || ''
+    };
+  });
+  buildMoleculeList();
+  if (molecules.length > 0) selectMolecule(0);
+}
+
+function parseFile(file) {
+  var ext = file.name.split('.').pop().toLowerCase();
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      var data;
+      if (ext === 'json') {
+        data = JSON.parse(e.target.result);
+      } else if (ext === 'xlsx') {
+        var wb = XLSX.read(e.target.result, { type: 'array' });
+        var ws = wb.Sheets[wb.SheetNames[0]];
+        data = XLSX.utils.sheet_to_json(ws);
+      } else if (ext === 'csv') {
+        var text = new TextDecoder().decode(e.target.result);
+        var lines = text.split('\n').filter(function(l) { return l.trim(); });
+        if (lines.length < 2) throw new Error('CSV vac&iacute;o');
+        var headers = lines[0].split(',').map(function(h) { return h.trim().replace(/^"|"$/g, ''); });
+        var smiKey = headers.find(function(h) { return /smiles/i.test(h); });
+        var nomKey = headers.find(function(h) { return /nombre|name/i.test(h); });
+        var desKey = headers.find(function(h) { return /descrip/i.test(h); });
+        if (!smiKey) throw new Error('No se encontr&oacute; columna SMILES');
+        data = lines.slice(1).map(function(line) {
+          var vals = line.split(',').map(function(v) { return v.trim().replace(/^"|"$/g, ''); });
+          var obj = {};
+          headers.forEach(function(h, i) { obj[h] = vals[i] || ''; });
+          return { smiles: obj[smiKey], nombre: nomKey ? obj[nomKey] : '', descripcion: desKey ? obj[desKey] : '' };
+        });
+      } else {
+        throw new Error('Formato no soportado: ' + ext);
+      }
+      if (!Array.isArray(data) || data.length === 0) throw new Error('Archivo vac&iacute;o');
+      loadMolecules(data);
+      showToast('Cargadas ' + data.length + ' mol&eacute;culas', 'info');
+    } catch (err) {
+      showToast('Error al leer archivo: ' + err.message, 'error');
+    }
+  };
+  if (ext === 'csv' || ext === 'xlsx') reader.readAsArrayBuffer(file);
+  else reader.readAsText(file);
+}
+
+document.getElementById('upload-area').addEventListener('click', function() {
+  document.getElementById('file-input').click();
+});
+document.getElementById('file-input').addEventListener('change', function(e) {
+  if (e.target.files[0]) parseFile(e.target.files[0]);
+});
+document.getElementById('upload-area').addEventListener('dragover', function(e) {
+  e.preventDefault();
+  e.currentTarget.classList.add('dragover');
+});
+document.getElementById('upload-area').addEventListener('dragleave', function(e) {
+  e.currentTarget.classList.remove('dragover');
+});
+document.getElementById('upload-area').addEventListener('drop', function(e) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('dragover');
+  if (e.dataTransfer.files[0]) parseFile(e.dataTransfer.files[0]);
+});
+document.getElementById('btn-ejemplos').addEventListener('click', function() {
+  loadMolecules(MOLECULAS_EJEMPLO);
+  showToast('Ejemplos cargados', 'info');
+});
+
+document.querySelectorAll('#control-bar button[data-style]').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('#control-bar button[data-style]').forEach(function(b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+    currentStyle = btn.dataset.style;
+    if (currentMolBlock && viewer) {
+      viewer.removeAllModels();
+      viewer.addModel(currentMolBlock, 'sdf');
+      viewer.setStyle({}, getStyleSpec(currentStyle));
+      viewer.zoomTo();
+      if (document.getElementById('auto-rotate').checked) viewer.spin('y', 0.01);
+      else viewer.spin(false);
+      viewer.render();
+    }
+  });
+});
+
+document.getElementById('auto-rotate').addEventListener('change', function() {
+  if (viewer) {
+    if (this.checked) viewer.spin('y', 0.01);
+    else viewer.spin(false);
+    viewer.render();
+  }
+});
+</script>
+</body>
+</html>
