@@ -2,7 +2,11 @@
 
 Dashboard interactivo de visualización molecular 3D con análisis de la Regla de los Cinco de Lipinski (drug-likeness) y resolución de nombres IUPAC.
 
-Desarrollado para la defensa de tesis de maestría sobre *Bioactividad de Productos Naturales y de Síntesis*.
+![Magister en Bioactividad — Angelica Ulloa](magister_angelica_ulloa.png)
+
+*Magister en Bioactividad — Angelica Ulloa, autora intelectual de la aplicación.*
+
+Desarrollado para la defensa de tesis del programa **Magister en Bioactividad** sobre *Bioactividad de Productos Naturales y de Síntesis*.
 
 ## Características
 
@@ -68,10 +72,11 @@ Todas se cargan desde CDNs en tiempo de ejecución — no requieren instalación
 
 ```
 Moleculas3D/
-├── index.html       # Aplicación single-page (HTML + CSS + JS)
-├── ejemplos.json    # 9 moléculas de ejemplo incluidas
-├── README.md        # Documentación en inglés
-└── README.es.md     # Este archivo
+├── index.html                   # Aplicación single-page (HTML + CSS + JS)
+├── ejemplos.json                # 9 moléculas de ejemplo incluidas
+├── magister_angelica_ulloa.png  # Foto de presentación de tesis
+├── README.md                    # Documentación en inglés
+└── README.es.md                 # Este archivo
 ```
 
 ## Personalización
@@ -85,9 +90,10 @@ Para añadir o modificar los ejemplos incluidos, edita `ejemplos.json`. Cada ent
 
 Requiere un navegador con soporte **WebGL** y **WASM** (WebAssembly). Probado en Chrome, Firefox, Edge y Safari.
 
-## Autor
+## Autores
 
-Felipe Diaz — `fel.di.rod@gmail.com`
+- **Angelica Ulloa** — Autora intelectual, candidata a Magister en Bioactividad
+- **Felipe Diaz** — Desarrollo de software — `fel.di.rod@gmail.com`
 
 ## Licencia
 
